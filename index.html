@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>IVR 작동 원리</title>
+<meta name="claude:search" content="IVR(Integrated Voltage Regulator)의 작동 원리를 보여주는 모션 그래픽. 듀티비와 위상 수를 조절하면 벅 컨버터의 전류 흐름과 파형이 바뀌고, 보드 VR과 전력 배선 손실을 비교한다.">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#eef1f4;--panel:#fff;--ink:#17222e;--mute:#66778a;--line:#aab7c4;--cu:#c4661f;--on:#0a8f8a;--p2:#6b5bd2;--p3:#c23b75;--p4:#4f8a10;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#0f1b29;--panel:#162536;--ink:#e6edf4;--mute:#93a6ba;--line:#48607a;--cu:#f09a4a;--on:#35d0c4;--p2:#a596ff;--p3:#ff78ad;--p4:#9fd65c}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#0f1b29;--panel:#162536;--ink:#e6edf4;--mute:#93a6ba;--line:#48607a;--cu:#f09a4a;--on:#35d0c4;--p2:#a596ff;--p3:#ff78ad;--p4:#9fd65c}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 'IBM Plex Sans KR',system-ui,sans-serif}
+main{max-width:640px;margin:auto;padding:16px}
+h1{font-size:24px;margin:4px 0}h2{font-size:17px;margin:28px 0 6px}
+p{margin:6px 0;color:var(--mute)}
+svg,canvas{display:block;width:100%;background:var(--panel);border-radius:8px}
+label{display:flex;gap:10px;align-items:center;margin:8px 0}label input{flex:1;accent-color:var(--on)}label b{min-width:88px;text-align:right}
+button{font:inherit;padding:6px 16px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink)}
+svg text{fill:var(--ink);font-size:12px}
+.w{fill:none;stroke:var(--line);stroke-width:2}
+.f{fill:none;stroke:var(--cu);stroke-width:5;stroke-linecap:round;stroke-dasharray:1 14}
+.sw{fill:var(--panel);stroke:var(--line);stroke-width:2}.sw.a{fill:var(--on);stroke:var(--on)}
+</style></head><body><main>
+<h1>IVR 작동 원리</h1>
+<p>벅 컨버터 방식 IVR 기준입니다. 높은 전압을 칩 가까이에서 빠르게 스위칭해 낮은 전압으로 만듭니다.</p>
+
+<svg viewBox="0 0 360 260" role="img" aria-label="벅 컨버터 전류 흐름">
+<path class="w" d="M20 180V60H160H330V180H20M160 60V180M270 60V112M255 112H285M255 122H285M270 122V180"/>
+<path class="w" stroke-dasharray="4 4" d="M300 60V230H230M130 230H95V85M130 230H125V120H145"/>
+<path id="fa" class="f"/><path id="fc" class="f" d="M160 60H330V180H160"/>
+<rect id="hs" class="sw" x="70" y="45" width="50" height="30" rx="4"/>
+<rect id="ls" class="sw" x="145" y="105" width="30" height="50" rx="4"/>
+<path d="M190 60q8-18 16 0q8-18 16 0q8-18 16 0q8-18 16 0" fill="none" stroke="var(--ink)" stroke-width="2.5"/>
+<rect x="312" y="95" width="36" height="50" fill="var(--panel)" stroke="var(--ink)"/>
+<rect x="130" y="215" width="100" height="30" rx="4" fill="var(--panel)" stroke="var(--line)"/>
+<text x="12" y="35">Vin 1.8 V</text><text x="76" y="38">HS FET</text><text x="180" y="134">LS FET</text>
+<text x="197" y="35">L 1 nH</text><text x="236" y="102">C</text><text x="317" y="124">부하</text>
+<text x="142" y="234">PWM 제어기</text><text x="248" y="224">Vout 피드백</text><text id="vo" x="272" y="35"></text><text x="20" y="197">GND</text>
+</svg>
+<p id="state" aria-live="off"></p>
+<label>듀티비 D<input id="d" type="range" min="20" max="80" value="50"><b id="dv"></b></label>
+<label>위상 수<input id="n" type="range" min="1" max="4" value="1"><b id="nv"></b></label>
+<button id="play">일시정지</button>
+
+<h2>파형</h2>
+<canvas id="c" height="420" aria-label="SW 노드, 인덕터 전류, 합산 전류, 출력 리플 파형"></canvas>
+<p id="info"></p>
+<p>위상을 늘리면 각 전류가 360°/N씩 어긋나 합산 리플이 상쇄됩니다. D = k/N에서는 이상적으로 0이 됩니다.</p>
+
+<h2>왜 칩 안에 넣을까</h2>
+<svg viewBox="0 0 360 170" role="img" aria-label="보드 VR과 IVR의 배선 전류 비교">
+<text x="10" y="22">보드 VR: 1 V로 100 A 전달</text>
+<path class="w" d="M20 50H340"/><path id="b1" class="f" style="stroke-width:14;stroke-dasharray:2 22" d="M20 50H340"/>
+<text x="10" y="80">배선 1 mΩ 가정 시 손실 10 W</text>
+<text x="10" y="112">IVR: 1.8 V로 약 63 A 전달 (변환 효율 88% 가정)</text>
+<path class="w" d="M20 135H340"/><path id="b2" class="f" style="stroke-width:8;stroke-dasharray:2 22" d="M20 135H340"/>
+<text x="10" y="163">같은 배선 손실 약 4 W</text>
+</svg>
+<p>배선 손실은 I²R로 줄지만, IVR 자체 변환 손실(이 가정에서 약 14 W)은 따로 듭니다. 실제 이득은 빠른 과도 응답, 도메인별 DVFS, 디커플링 커패시터 절감에서 함께 나옵니다.</p>
+<p>모델은 이상 소자(데드타임·DCR·ESR 무시), 위상당 100 MHz, C = 100 nF, 총 부하 8 A입니다.</p>
+</main><script>
+const $=id=>document.getElementById(id),V=1.8,L=1e-9,F=1e8,C=1e-7,I=8,M=400;
+let D=.5,N=1,t=0,run=!matchMedia('(prefers-reduced-motion:reduce)').matches,last,off=0,W={};
+const fr=x=>x-Math.floor(x);
+function iph(x,k){const p=fr(x-k/N),dI=(V-V*D)*D/(L*F);return I/N+(p<D?-dI/2+dI*p/D:dI/2-dI*(p-D)/(1-D))}
+function calc(){
+ D=$('d').value/100;N=+$('n').value;
+ const sum=[],v=[];let q=0;
+ for(let j=0;j<M;j++){let s=0;for(let k=0;k<N;k++)s+=iph(j/M,k);sum.push(s);q+=(s-I)/F/M/C;v.push(q*1000)}
+ const m=v.reduce((a,b)=>a+b)/M;W={sum,v:v.map(x=>x-m)};
+ const rip=a=>Math.max(...a)-Math.min(...a);
+ $('dv').textContent=D.toFixed(2);$('nv').textContent=N+'상';$('vo').textContent='Vout '+(V*D).toFixed(2)+' V';
+ $('info').textContent=`합산 전류 리플 ${rip(sum).toFixed(2)} A, 출력 전압 리플 ${rip(W.v).toFixed(1)} mV`;
+}
+function draw(){
+ const c=$('c'),r=devicePixelRatio||1,w=c.clientWidth,g=c.getContext('2d'),s=getComputedStyle(document.documentElement),col=n=>s.getPropertyValue(n);
+ c.width=w*r;c.height=420*r;c.style.height='420px';g.scale(r,r);g.font='12px sans-serif';
+ const plot=(i,name,f,lo,hi,color)=>{const top=i*105+24,h=72;g.strokeStyle=color;g.lineWidth=2;g.beginPath();
+  for(let x=0;x<=w;x++){const y=top+h-(f(x/w*2)-lo)/(hi-lo||1)*h;x?g.lineTo(x,y):g.moveTo(x,y)}g.stroke();
+  if(name){g.fillStyle=col('--ink');g.fillText(name,8,i*105+16)}};
+ const at=(a,x)=>a[Math.floor(fr(x)*M)];
+ plot(0,'SW 노드 전압 (1상)',x=>fr(x)<D?V:0,0,V,col('--on'));
+ const a=I/N+(V-V*D)*D/(L*F)/2,b=2*I/N-a,cs=['--cu','--p2','--p3','--p4'];
+ for(let k=0;k<N;k++)plot(1,k?'':'위상별 인덕터 전류',x=>iph(x,k),b,a,col(cs[k]));
+ plot(2,'합산 전류 (6~10 A 눈금)',x=>at(W.sum,x),Math.min(6,...W.sum),Math.max(10,...W.sum),col('--cu'));
+ plot(3,'출력 리플 (±30 mV 이상 눈금)',x=>at(W.v,x),Math.min(-30,...W.v),Math.max(30,...W.v),col('--on'));
+ g.fillStyle=col('--mute');g.fillRect(fr(t/2)*w,0,1,420);
+}
+function frame(now){
+ const dt=Math.min((now-(last||now))/1000,.05);last=now;
+ if(run){t+=dt/4;off-=dt*iph(t,0)*N*6;$('b1').style.strokeDashoffset=$('b2').style.strokeDashoffset=-now/14}
+ const on=fr(t)<D;
+ $('hs').classList.toggle('a',on);$('ls').classList.toggle('a',!on);
+ $('fa').setAttribute('d',on?'M160 180H20V60H160':'M160 180V60');
+ $('fa').style.strokeDashoffset=$('fc').style.strokeDashoffset=off;
+ $('state').textContent=on?'① HS 켜짐: 입력에서 전류가 들어오고 L에 에너지가 쌓여 전류가 증가합니다.':'② LS 켜짐: L이 저장한 에너지로 전류를 계속 밀어 주며 전류가 감소합니다.';
+ draw();requestAnimationFrame(frame);
+}
+$('d').oninput=$('n').oninput=calc;
+const label=()=>$('play').textContent=run?'일시정지':'재생';
+$('play').onclick=()=>{run=!run;label()};
+calc();label();requestAnimationFrame(frame);
+</script></body></html>
