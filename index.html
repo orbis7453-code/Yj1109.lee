@@ -47,6 +47,20 @@ svg text{fill:var(--ink);font-size:12px}
 <p id="info"></p>
 <p>위상을 늘리면 각 전류가 360°/N씩 어긋나 합산 리플이 상쇄됩니다. D = k/N에서는 이상적으로 0이 됩니다.</p>
 
+<h2>Synchronous Buck 구조</h2>
+<p>비동기 벅의 환류 다이오드를 LS FET로 바꾼 구조입니다. HS와 LS를 번갈아 켜고, 두 FET가 동시에 켜져 Vin–GND가 단락(shoot-through)되지 않도록 둘 다 끄는 데드타임을 둡니다.</p>
+<svg viewBox="0 0 360 190" role="img" aria-label="HS, LS 게이트와 SW 노드의 데드타임 타이밍">
+<path d="M110 10V180M130 10V180M230 10V180M250 10V180" stroke="var(--line)" stroke-dasharray="3 3"/>
+<text x="8" y="40">HS 게이트</text><path class="w" style="stroke:var(--on)" d="M80 45H130V20H230V45H350"/>
+<text x="8" y="85">LS 게이트</text><path class="w" style="stroke:var(--p2)" d="M80 65H110V90H250V65H350"/>
+<text x="8" y="135">SW 노드</text><path class="w" style="stroke:var(--cu)" d="M80 150H110V162H130V115H230V162H250V150H350"/>
+<text x="103" y="185">DT</text><text x="232" y="185">DT</text><text x="262" y="178">바디 다이오드 도통</text>
+</svg>
+<p>데드타임에는 LS의 바디 다이오드가 인덕터 전류를 받아 SW 노드가 약 −0.7 V로 내려갑니다. 너무 길면 도통 손실이 늘고, 너무 짧으면 shoot-through 위험이 있습니다. 데드타임 200 ps, 8 A, 100 MHz면 손실은 약 0.22 W입니다.</p>
+<label>부하 전류<input id="il" type="range" min="1" max="16" value="8"><b id="ilv"></b></label>
+<p id="loss"></p>
+<p>경부하에서 인덕터 전류가 음수가 되면 LS를 꺼서 역전류를 막는 DCM(다이오드 에뮬레이션)으로 효율을 지킬 수 있습니다. 위 애니메이션은 이 동작을 넣지 않은 강제 CCM입니다.</p>
+
 <h2>왜 칩 안에 넣을까</h2>
 <svg viewBox="0 0 360 170" role="img" aria-label="보드 VR과 IVR의 배선 전류 비교">
 <text x="10" y="22">보드 VR: 1 V로 100 A 전달</text>
@@ -96,7 +110,9 @@ function frame(now){
  $('state').textContent=on?'① HS 켜짐: 입력에서 전류가 들어오고 L에 에너지가 쌓여 전류가 증가합니다.':'② LS 켜짐: L이 저장한 에너지로 전류를 계속 밀어 주며 전류가 감소합니다.';
  draw();requestAnimationFrame(frame);
 }
-$('d').oninput=$('n').oninput=calc;
+function loss(){const i=+$('il').value,d=$('d').value/100;$('ilv').textContent=i+' A';
+ $('loss').textContent=`환류 구간 도통 손실 (D=${d.toFixed(2)}): 다이오드(Vf 0.4 V) ${(.4*i*(1-d)).toFixed(2)} W, LS FET(Ron 5 mΩ) ${(i*i*.005*(1-d)).toFixed(2)} W`}
+$('il').oninput=loss;$('n').oninput=calc;$('d').oninput=()=>{calc();loss()};loss();
 const label=()=>$('play').textContent=run?'일시정지':'재생';
 $('play').onclick=()=>{run=!run;label()};
 calc();label();requestAnimationFrame(frame);
